@@ -68,6 +68,7 @@ let state = {
   combo: 0,
   maxCombo: 0,
   maxLevelUnlocked: 1,
+  stars: [],
   
   // Game Entities
   paddle: null,
@@ -426,7 +427,7 @@ function generateLevel(levelIndex) {
 function createPaddle() {
   return {
     x: LOGICAL_WIDTH / 2 - PADDLE_DEFAULT_WIDTH / 2,
-    y: LOGICAL_HEIGHT - 60,
+    y: LOGICAL_HEIGHT - 90,
     w: PADDLE_DEFAULT_WIDTH,
     h: PADDLE_HEIGHT,
     targetW: PADDLE_DEFAULT_WIDTH,
@@ -521,6 +522,17 @@ function resetBallOnPaddle() {
 function initGame() {
   loadProgress();
   
+  // Setup background stars
+  state.stars = [];
+  for (let i = 0; i < 45; i++) {
+    state.stars.push({
+      x: Math.random() * LOGICAL_WIDTH,
+      y: Math.random() * LOGICAL_HEIGHT,
+      size: 0.5 + Math.random() * 1.5,
+      speed: 0.15 + Math.random() * 0.4
+    });
+  }
+
   // Setup inputs
   setupControls();
   
@@ -712,11 +724,11 @@ function resizeCanvas() {
 
 // --- SAVES & RECORDS ---
 function saveProgress() {
-  localStorage.setItem('neon_breakout_unlocked', state.maxLevelUnlocked);
+  localStorage.setItem('break_bang_unlocked', state.maxLevelUnlocked);
 }
 
 function loadProgress() {
-  const unlocked = localStorage.getItem('neon_breakout_unlocked');
+  const unlocked = localStorage.getItem('break_bang_unlocked');
   if (unlocked) {
     state.maxLevelUnlocked = Math.min(256, parseInt(unlocked, 10));
   }
@@ -730,7 +742,7 @@ function checkHighScoreEligibility(score) {
 }
 
 function getLocalHighScores() {
-  const scores = localStorage.getItem('neon_breakout_highscores');
+  const scores = localStorage.getItem('break_bang_highscores');
   if (scores) {
     try {
       return JSON.parse(scores).sort((a, b) => b.score - a.score);
@@ -757,7 +769,7 @@ function submitHighScore() {
   });
   
   scores.sort((a, b) => b.score - a.score);
-  localStorage.setItem('neon_breakout_highscores', JSON.stringify(scores.slice(0, 8)));
+  localStorage.setItem('break_bang_highscores', JSON.stringify(scores.slice(0, 8)));
   
   document.getElementById('highscore-input-container').classList.add('hidden');
   loadHighScoresUI();
@@ -766,7 +778,7 @@ function submitHighScore() {
 
 function resetHighScores() {
   if (confirm("Sei sicuro di voler azzerare tutti i record salvati?")) {
-    localStorage.removeItem('neon_breakout_highscores');
+    localStorage.removeItem('break_bang_highscores');
     loadHighScoresUI();
   }
 }
@@ -955,11 +967,11 @@ function updateSettingsUI() {
 
 function setupSettingsHandlers() {
   const saveSettings = () => {
-    localStorage.setItem('neon_breakout_settings', JSON.stringify(state.settings));
+    localStorage.setItem('break_bang_settings', JSON.stringify(state.settings));
   };
   
   // Load settings initially
-  const loaded = localStorage.getItem('neon_breakout_settings');
+  const loaded = localStorage.getItem('break_bang_settings');
   if (loaded) {
     try {
       state.settings = { ...state.settings, ...JSON.parse(loaded) };
@@ -1502,6 +1514,14 @@ function drawGame() {
     ctx.stroke();
   }
 
+  // Draw background stars
+  if (state.stars) {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    state.stars.forEach(s => {
+      ctx.fillRect(s.x, s.y, s.size, s.size);
+    });
+  }
+
   // Draw Floor Shield line if active
   if (state.shieldActive) {
     ctx.save();
@@ -1533,6 +1553,14 @@ function drawGame() {
     ctx.restore();
   });
 
+  // Predefined rich neon glossy gradients
+  const BRICK_GRADIENTS = {
+    1: ['#ff80bf', '#ff007f', '#99004d'], // shiny top, core magenta, shadow bottom
+    2: ['#b3f7ff', '#00f3ff', '#007ca0'], // Cyan double-hit
+    3: ['#fff2a3', '#ffdd1b', '#998100'], // Yellow explosive
+    4: ['#a2ff8a', '#39ff14', '#1f9e05']  // Lime green unbreakable
+  };
+
   // Draw Bricks
   state.bricks.forEach(b => {
     ctx.save();
@@ -1544,16 +1572,28 @@ function drawGame() {
 
     // Metallic brick borders
     if (b.type === BRICK_TYPES.DOUBLE) {
-      ctx.fillStyle = b.hits === 2 ? '#00f3ff' : '#007ca0';
+      let colors = b.hits === 2 ? BRICK_GRADIENTS[2] : ['#9be7ff', '#00a3bb', '#00586e'];
+      let grad = ctx.createLinearGradient(b.x, b.y, b.x, b.y + b.h);
+      grad.addColorStop(0, colors[0]);
+      grad.addColorStop(0.3, colors[1]);
+      grad.addColorStop(1, colors[2]);
+      ctx.fillStyle = grad;
       ctx.fillRect(b.x, b.y, b.w, b.h);
+      
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1;
       ctx.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2);
     } 
     // Explosive brick styling
     else if (b.type === BRICK_TYPES.EXPLOSIVE) {
-      ctx.fillStyle = '#ffdd1b';
+      let colors = BRICK_GRADIENTS[3];
+      let grad = ctx.createLinearGradient(b.x, b.y, b.x, b.y + b.h);
+      grad.addColorStop(0, colors[0]);
+      grad.addColorStop(0.3, colors[1]);
+      grad.addColorStop(1, colors[2]);
+      ctx.fillStyle = grad;
       ctx.fillRect(b.x, b.y, b.w, b.h);
+
       // Draw warning symbol/inner diamond
       ctx.fillStyle = '#000000';
       ctx.beginPath();
@@ -1566,7 +1606,12 @@ function drawGame() {
     } 
     // Unbreakable brick styling
     else if (b.type === BRICK_TYPES.UNBREAKABLE) {
-      ctx.fillStyle = '#39ff14';
+      let colors = BRICK_GRADIENTS[4];
+      let grad = ctx.createLinearGradient(b.x, b.y, b.x, b.y + b.h);
+      grad.addColorStop(0, colors[0]);
+      grad.addColorStop(0.3, colors[1]);
+      grad.addColorStop(1, colors[2]);
+      ctx.fillStyle = grad;
       ctx.fillRect(b.x, b.y, b.w, b.h);
       
       // Draw iron rivets / inner structural lines
@@ -1576,8 +1621,18 @@ function drawGame() {
     } 
     // Normal neon block
     else {
-      ctx.fillStyle = BRICK_COLORS[b.type];
+      let colors = BRICK_GRADIENTS[1];
+      let grad = ctx.createLinearGradient(b.x, b.y, b.x, b.y + b.h);
+      grad.addColorStop(0, colors[0]);
+      grad.addColorStop(0.3, colors[1]);
+      grad.addColorStop(1, colors[2]);
+      ctx.fillStyle = grad;
       ctx.fillRect(b.x, b.y, b.w, b.h);
+
+      // thin neon border
+      ctx.strokeStyle = colors[1];
+      ctx.lineWidth = 1;
+      ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
     }
 
     ctx.restore();
@@ -1619,22 +1674,24 @@ function drawGame() {
   // Draw Paddle
   ctx.save();
   const isLaser = state.activePowerups[POWERUPS.LASER] && Date.now() < state.activePowerups[POWERUPS.LASER];
+  let glowColor = '#00f3ff';
   
   if (state.paddleFlash > 0) {
-    ctx.fillStyle = '#ffffff';
-    ctx.shadowColor = '#ffffff';
+    glowColor = '#ffffff';
   } else if (isLaser) {
-    ctx.fillStyle = '#ff3333';
-    ctx.shadowColor = '#ff3333';
-  } else {
-    ctx.fillStyle = varColor('--cyan');
-    ctx.shadowColor = varColor('--cyan');
+    glowColor = '#ff3333';
   }
+
+  // 1. Draw outer neon glow capsule
+  ctx.shadowBlur = 20;
+  ctx.shadowColor = glowColor;
+  ctx.fillStyle = glowColor;
+  drawRoundedRect(ctx, state.paddle.x, state.paddle.y, state.paddle.w, state.paddle.h, 8);
+  ctx.fill();
   
-  ctx.shadowBlur = 15;
-  
-  // Draw rounded neon paddle
-  drawRoundedRect(ctx, state.paddle.x, state.paddle.y, state.paddle.w, state.paddle.h, 6);
+  // 2. Draw inner white light tube
+  ctx.fillStyle = '#ffffff';
+  drawRoundedRect(ctx, state.paddle.x + 3, state.paddle.y + 3, state.paddle.w - 6, state.paddle.h / 2.5, 4);
   ctx.fill();
   
   // Draw laser turrets on edges of the paddle if active
@@ -1714,7 +1771,20 @@ function varColor(name) {
 }
 
 // --- MAIN ENGINE LOOP ---
+function updateStars() {
+  if (state.stars) {
+    state.stars.forEach(s => {
+      s.y += s.speed;
+      if (s.y > LOGICAL_HEIGHT) {
+        s.y = 0;
+        s.x = Math.random() * LOGICAL_WIDTH;
+      }
+    });
+  }
+}
+
 function gameLoop() {
+  updateStars();
   if (state.mode === 'playing') {
     updatePhysics();
     drawGame();
