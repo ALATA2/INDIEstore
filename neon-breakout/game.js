@@ -96,6 +96,7 @@ let state = {
   // Settings (Persisted)
   settings: {
     sfx: true,
+    music: true,
     particles: true,
     trail: true,
     screenshake: true
@@ -309,6 +310,62 @@ function playSynthSound(name, modifier = 1) {
     }
   } catch (e) {
     console.warn("Audio synthesis error:", e);
+  }
+}
+
+// --- BGM MUSIC PLAYER ---
+let bgm = null;
+let bgmPlaying = false;
+
+function initMusic() {
+  if (bgm) return;
+  bgm = new Audio('One_Life_Remaining.mp3');
+  bgm.loop = true;
+  bgm.volume = 0.35;
+}
+
+function playMusic() {
+  if (!state.settings.music) return;
+  initMusic();
+  bgm.play().then(() => {
+    bgmPlaying = true;
+    updateMusicButtonUI();
+  }).catch(err => {
+    console.warn("BGM play failed:", err);
+  });
+}
+
+function pauseMusic() {
+  if (bgm) {
+    bgm.pause();
+    bgmPlaying = false;
+    updateMusicButtonUI();
+  }
+}
+
+function toggleMusic() {
+  state.settings.music = !state.settings.music;
+  localStorage.setItem('break_bang_settings', JSON.stringify(state.settings));
+  
+  if (state.settings.music) {
+    if (state.mode === 'playing') playMusic();
+  } else {
+    pauseMusic();
+  }
+  updateMusicButtonUI();
+}
+
+function updateMusicButtonUI() {
+  const onIcon = document.getElementById('music-on-icon');
+  const offIcon = document.getElementById('music-off-icon');
+  if (!onIcon || !offIcon) return;
+  
+  if (state.settings.music) {
+    onIcon.classList.remove('hidden');
+    offIcon.classList.add('hidden');
+  } else {
+    onIcon.classList.add('hidden');
+    offIcon.classList.remove('hidden');
   }
 }
 
@@ -594,6 +651,44 @@ function initGame() {
   document.getElementById('btn-save-score').addEventListener('click', submitHighScore);
   document.getElementById('btn-reset-scores').addEventListener('click', resetHighScores);
 
+  // Bind gameplay controls (music toggle)
+  document.getElementById('btn-music-toggle').addEventListener('click', toggleMusic);
+  updateMusicButtonUI();
+
+  // Mobile arrow controls detection & binding
+  const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+  if (isTouchDevice) {
+    document.getElementById('mobile-controls').classList.remove('hidden');
+    
+    const btnLeft = document.getElementById('btn-control-left');
+    const btnRight = document.getElementById('btn-control-right');
+    
+    btnLeft.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      state.keys['ArrowLeft'] = true;
+    });
+    btnLeft.addEventListener('touchend', (e) => {
+      e.preventDefault();
+      state.keys['ArrowLeft'] = false;
+    });
+    btnRight.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      state.keys['ArrowRight'] = true;
+    });
+    btnRight.addEventListener('touchend', (e) => {
+      e.preventDefault();
+      state.keys['ArrowRight'] = false;
+    });
+    
+    // Mouse fallbacks for testing on simulator
+    btnLeft.addEventListener('mousedown', () => { state.keys['ArrowLeft'] = true; });
+    btnLeft.addEventListener('mouseup', () => { state.keys['ArrowLeft'] = false; });
+    btnLeft.addEventListener('mouseleave', () => { state.keys['ArrowLeft'] = false; });
+    btnRight.addEventListener('mousedown', () => { state.keys['ArrowRight'] = true; });
+    btnRight.addEventListener('mouseup', () => { state.keys['ArrowRight'] = false; });
+    btnRight.addEventListener('mouseleave', () => { state.keys['ArrowRight'] = false; });
+  }
+
   // Settings inputs
   setupSettingsHandlers();
   
@@ -626,7 +721,9 @@ function startGame(selectedLevel) {
   showScreen(null);
   updateHUD();
   
-  document.getElementById('btn-pause-game').classList.remove('hidden');
+  // Show gameplay controls and play music
+  document.getElementById('gameplay-controls').classList.remove('hidden');
+  playMusic();
   
   playSynthSound('win'); // Play startup tone
 }
@@ -635,20 +732,24 @@ function pauseGame() {
   if (state.mode !== 'playing') return;
   state.mode = 'paused';
   showScreen('pause-screen');
-  document.getElementById('btn-pause-game').classList.add('hidden');
+  document.getElementById('gameplay-controls').classList.add('hidden');
+  pauseMusic();
 }
 
 function resumeGame() {
   if (state.mode !== 'paused') return;
   state.mode = 'playing';
   showScreen(null);
-  document.getElementById('btn-pause-game').classList.remove('hidden');
+  document.getElementById('gameplay-controls').classList.remove('hidden');
+  playMusic();
 }
 
 function gameOver(isWin = false) {
   state.mode = isWin ? 'win' : 'gameover';
-  document.getElementById('btn-pause-game').classList.add('hidden');
+  document.getElementById('gameplay-controls').classList.add('hidden');
+  document.getElementById('mobile-controls').classList.add('hidden');
   document.getElementById('launch-hint').classList.add('hidden');
+  pauseMusic();
   
   // Record save checks
   const isHighScore = checkHighScoreEligibility(state.score);
@@ -700,6 +801,13 @@ function showScreen(screenId) {
       overlay.classList.add('hidden');
     }
   });
+
+  // Clean up BGM and controls if we navigate back to main menu
+  if (screenId === 'main-menu') {
+    pauseMusic();
+    document.getElementById('gameplay-controls').classList.add('hidden');
+    document.getElementById('mobile-controls').classList.add('hidden');
+  }
 }
 
 // --- AUTO SCALING & DPI ADJUSTMENT ---
@@ -802,54 +910,54 @@ function setupControls() {
     state.keys[e.code] = false;
   });
 
-  // Touch & Mouse relative movements
-  const handlePointerDown = (e) => {
+  // Desktop Mouse Movement (Direct follow cursor X)
+  canvas.addEventListener('mousemove', (e) => {
+    if (state.mode !== 'playing') return;
+    
+    // Ignore if touch interface triggered it
+    if ('ontouchstart' in window && e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents) return;
+    
+    const rect = canvas.getBoundingClientRect();
+    const clientX = e.clientX - rect.left;
+    const logicalX = (clientX / rect.width) * LOGICAL_WIDTH;
+    
+    // Center the paddle on the cursor
+    state.paddle.x = logicalX - state.paddle.w / 2;
+    state.paddle.x = Math.max(0, Math.min(LOGICAL_WIDTH - state.paddle.w, state.paddle.x));
+  });
+
+  // Desktop Mouse Click (Launch ball / shoot lasers)
+  canvas.addEventListener('mousedown', (e) => {
+    if (state.mode !== 'playing') return;
+    if ('ontouchstart' in window && e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents) return;
+    handleActionTrigger();
+  });
+
+  // Mobile Touch Movement (Relative drag)
+  canvas.addEventListener('touchstart', (e) => {
     if (state.mode !== 'playing') return;
     state.isPointerDown = true;
-    
-    // Track pointer X relatively
-    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-    state.touchStartX = clientX;
-    
-    // Ball launch or shoot lasers on touch tap
+    state.touchStartX = e.touches[0].clientX;
     handleActionTrigger();
-  };
+  }, { passive: true });
 
-  const handlePointerMove = (e) => {
+  canvas.addEventListener('touchmove', (e) => {
     if (state.mode !== 'playing' || !state.isPointerDown) return;
-    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientX = e.touches[0].clientX;
     
     const deltaX = clientX - state.touchStartX;
     state.touchStartX = clientX;
     
-    // Apply speed scaling for smooth follow
     const container = document.getElementById('game-container');
     const widthRatio = LOGICAL_WIDTH / container.clientWidth;
     
     state.paddle.x += deltaX * widthRatio;
-    
-    // Clamp paddle coordinates
     state.paddle.x = Math.max(0, Math.min(LOGICAL_WIDTH - state.paddle.w, state.paddle.x));
-  };
+  }, { passive: true });
 
-  const handlePointerUp = () => {
+  window.addEventListener('touchend', () => {
     state.isPointerDown = false;
-  };
-
-  // Bind events to Canvas directly for best control
-  canvas.addEventListener('mousedown', handlePointerDown);
-  canvas.addEventListener('mousemove', handlePointerMove);
-  window.addEventListener('mouseup', handlePointerUp);
-
-  canvas.addEventListener('touchstart', (e) => {
-    handlePointerDown(e);
-  }, { passive: true });
-  
-  canvas.addEventListener('touchmove', (e) => {
-    handlePointerMove(e);
-  }, { passive: true });
-  
-  window.addEventListener('touchend', handlePointerUp);
+  });
 }
 
 function handleActionTrigger() {
