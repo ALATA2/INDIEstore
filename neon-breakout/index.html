@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Neon Breakout - Modern Synthwave Edition</title>
+  
+  <!-- Fonts: Outfit for body, Orbitron for futuristic titles/HUD -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+  
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="game-wrapper">
+    <div id="game-container">
+      
+      <!-- The main gameplay canvas -->
+      <canvas id="game-canvas"></canvas>
+      
+      <!-- Top HUD (Heads-Up Display) -->
+      <div id="hud" class="ui-panel">
+        <div class="hud-item score-box">
+          <span class="hud-label">SCORE</span>
+          <span id="hud-score" class="hud-value neon-txt-cyan">00000</span>
+        </div>
+        <div class="hud-item combo-box">
+          <span id="hud-combo" class="hud-value hidden">x1</span>
+        </div>
+        <div class="hud-item level-box">
+          <span class="hud-label">LEVEL</span>
+          <span id="hud-level" class="hud-value neon-txt-magenta">1</span>
+        </div>
+        <div class="hud-item lives-box">
+          <span class="hud-label">LIVES</span>
+          <div id="hud-lives" class="hud-value flex-row">
+            <!-- Hearts will be generated dynamically by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Power-up indicators -->
+      <div id="powerup-bar" class="hidden">
+        <!-- Powerup pills will be spawned here -->
+      </div>
+      
+      <!-- Main Menu Overlay -->
+      <div id="main-menu" class="screen-overlay active">
+        <h1 class="game-title neon-glow-magenta">NEON<br><span class="neon-glow-cyan">BREAKOUT</span></h1>
+        <p class="game-subtitle">PROTOCOL 256</p>
+        
+        <div class="menu-buttons">
+          <button id="btn-play" class="btn btn-primary btn-glow-cyan">GIOCA ORA</button>
+          <button id="btn-level-select" class="btn btn-secondary">SELEZIONE LIVELLO</button>
+          <button id="btn-highscores" class="btn btn-secondary">RECORD</button>
+          <button id="btn-settings" class="btn btn-secondary">IMPOSTAZIONI</button>
+        </div>
+
+        <div class="menu-footer">
+          Usa <span class="keyboard-key">A</span> / <span class="keyboard-key">D</span> o <span class="keyboard-key">←</span> / <span class="keyboard-key">→</span> su PC.<br>
+          Trascina il dito su Mobile.
+        </div>
+      </div>
+
+      <!-- Level Select Screen Overlay -->
+      <div id="level-select-screen" class="screen-overlay hidden">
+        <button class="btn-back btn-icon" id="btn-back-levels">
+          <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+        </button>
+        <h2 class="section-title neon-txt-magenta">SELEZIONA LIVELLO</h2>
+        
+        <!-- Pagination controls -->
+        <div class="pagination-bar">
+          <button id="btn-prev-page" class="btn-icon">
+            <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+          </button>
+          <span id="page-indicator" class="neon-txt-cyan">PAGINA 1 / 8</span>
+          <button id="btn-next-page" class="btn-icon">
+            <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          </button>
+        </div>
+
+        <div id="levels-grid" class="levels-grid">
+          <!-- 32 buttons per page generated procedurally -->
+        </div>
+      </div>
+
+      <!-- High Scores Screen Overlay -->
+      <div id="highscores-screen" class="screen-overlay hidden">
+        <button class="btn-back btn-icon" id="btn-back-scores">
+          <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+        </button>
+        <h2 class="section-title neon-txt-cyan">TOP PLAYERS</h2>
+        
+        <div id="highscores-list" class="scores-list">
+          <!-- Highscores list populated by JS -->
+        </div>
+
+        <button id="btn-reset-scores" class="btn btn-danger">AZZERA CLASSICA</button>
+      </div>
+
+      <!-- Settings Screen Overlay -->
+      <div id="settings-screen" class="screen-overlay hidden">
+        <button class="btn-back btn-icon" id="btn-back-settings">
+          <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+        </button>
+        <h2 class="section-title neon-txt-yellow">IMPOSTAZIONI</h2>
+        
+        <div class="settings-list">
+          <div class="settings-row">
+            <span>EFFETTI SONORI</span>
+            <label class="switch">
+              <input type="checkbox" id="toggle-sfx" checked>
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="settings-row">
+            <span>EFFETTI PARTICELLE</span>
+            <label class="switch">
+              <input type="checkbox" id="toggle-particles" checked>
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="settings-row">
+            <span>SCIA PALLINA (TRAIL)</span>
+            <label class="switch">
+              <input type="checkbox" id="toggle-trail" checked>
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="settings-row">
+            <span>SCUOTIMENTO SCHERMO</span>
+            <label class="switch">
+              <input type="checkbox" id="toggle-screenshake" checked>
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pause Menu Screen Overlay -->
+      <div id="pause-screen" class="screen-overlay hidden">
+        <h2 class="section-title neon-txt-yellow">PAUSA</h2>
+        <div class="menu-buttons">
+          <button id="btn-resume" class="btn btn-primary btn-glow-yellow">RIPRENDI</button>
+          <button id="btn-restart-paused" class="btn btn-secondary">RICOMINCIA</button>
+          <button id="btn-quit" class="btn btn-danger">ESCI</button>
+        </div>
+      </div>
+
+      <!-- Game Over / Victory Overlay -->
+      <div id="gameover-screen" class="screen-overlay hidden">
+        <h1 id="gameover-title" class="neon-glow-magenta">GAME OVER</h1>
+        <p id="gameover-subtitle" class="neon-txt-cyan">LIVELLO 1 COMPLETATO</p>
+
+        <div class="results-box">
+          <div class="result-row">
+            <span>PUNTEGGIO:</span>
+            <span id="final-score" class="neon-txt-yellow">0</span>
+          </div>
+          <div class="result-row">
+            <span>LIVELLO RAGGIUNTO:</span>
+            <span id="final-level" class="neon-txt-magenta">1</span>
+          </div>
+        </div>
+
+        <!-- High Score Submission Form -->
+        <div id="highscore-input-container" class="hidden">
+          <p class="highscore-prompt">NUOVO RECORD! INSERISCI LE TUE INIZIALI:</p>
+          <div class="input-row">
+            <input type="text" id="player-initials" maxlength="3" placeholder="AAA" autofocus>
+            <button id="btn-save-score" class="btn btn-small btn-primary">SALVA</button>
+          </div>
+        </div>
+
+        <div class="menu-buttons">
+          <button id="btn-retry" class="btn btn-primary btn-glow-magenta">RIPROVA</button>
+          <button id="btn-level-next" class="btn btn-primary btn-glow-cyan hidden">PROSSIMO LIVELLO</button>
+          <button id="btn-menu-gameover" class="btn btn-secondary">MENU PRINCIPALE</button>
+        </div>
+      </div>
+
+      <!-- Tap to Launch / Touch instruction hint on canvas -->
+      <div id="launch-hint" class="hidden">
+        <span>PREMI SPAZIO O TOCCA LO SCHERMO PER LANCIARE LA PALLINA</span>
+      </div>
+
+      <!-- Pause Button (Visible during gameplay) -->
+      <button id="btn-pause-game" class="hidden btn-icon-gameplay">
+        <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+      </button>
+
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
