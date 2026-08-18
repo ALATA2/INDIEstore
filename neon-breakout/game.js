@@ -314,25 +314,65 @@ function playSynthSound(name, modifier = 1) {
 }
 
 // --- BGM MUSIC PLAYER ---
+const MUSIC_TRACKS = [
+  'music/One_Life_Remaining.mp3',
+  'music/Velocity_Limit_Breach.mp3',
+  'music/Final_Boss_Protocol.mp3'
+];
+
+const TRACK_NAMES = {
+  'music/One_Life_Remaining.mp3': 'One Life Remaining',
+  'music/Velocity_Limit_Breach.mp3': 'Velocity Limit Breach',
+  'music/Final_Boss_Protocol.mp3': 'Final Boss Protocol'
+};
+
 let bgm = null;
 let bgmPlaying = false;
+let currentTrackIndex = 0;
 
 function initMusic() {
   if (bgm) return;
-  bgm = new Audio('One_Life_Remaining.mp3');
-  bgm.loop = true;
+  bgm = new Audio(MUSIC_TRACKS[currentTrackIndex]);
   bgm.volume = 0.35;
+  
+  // Go to next track when ended
+  bgm.addEventListener('ended', playNextTrack);
 }
 
 function playMusic() {
   if (!state.settings.music) return;
+  
+  // If track was already playing, just resume
+  if (bgm && bgmPlaying) return;
+  
   initMusic();
   bgm.play().then(() => {
     bgmPlaying = true;
     updateMusicButtonUI();
+    
+    // Show a floating song notification on the screen
+    if (state.paddle && state.mode === 'playing') {
+      spawnFloatingText(
+        LOGICAL_WIDTH / 2, 
+        LOGICAL_HEIGHT - 160, 
+        `ON AIR: ${TRACK_NAMES[MUSIC_TRACKS[currentTrackIndex]]}`, 
+        '#00f3ff'
+      );
+    }
   }).catch(err => {
     console.warn("BGM play failed:", err);
   });
+}
+
+function playNextTrack() {
+  if (bgm) {
+    bgm.pause();
+    bgm.removeEventListener('ended', playNextTrack);
+    bgm = null;
+  }
+  currentTrackIndex = (currentTrackIndex + 1) % MUSIC_TRACKS.length;
+  bgmPlaying = false;
+  playMusic();
 }
 
 function pauseMusic() {
